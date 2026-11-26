@@ -60,3 +60,14 @@ def test_import_missing_sections_tolerated(fresh):
     data = {"name": "Bare", "class": "Witch", "level": 2}
     s = fresh.call("import_character_json", json=json.dumps(data))
     assert s["level"] == 2
+
+
+def test_reimport_keeps_resistance_penalty(fresh):
+    # PoB's importer always resets the act penalty to Endgame; a re-import must keep the user's choice.
+    fresh.call("import_character_json", json=FIXTURE.read_text())
+    fresh.call("set_config", changes={"resistancePenalty": -10})
+    fresh.call("load_xml", xml=fresh.call("save_xml"), name="Fixture Witch")  # like the server: build reloaded from disk
+    fresh.call("import_character_json", json=FIXTURE.read_text(), keep_build=True)
+    assert fresh.call("config").get("resistancePenalty") == -10
+    saved = fresh.call("save_xml")
+    assert 'name="resistancePenalty"' in saved and 'number="-10"' in saved

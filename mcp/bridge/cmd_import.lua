@@ -37,6 +37,7 @@ return function(bridge)
 		if not args.keep_build then
 			newBuild()
 		end
+		local keptPenalty = args.keep_build and build.configTab.input.resistancePenalty or nil
 		local importTab = build.importTab
 		-- Fresh import: replace items, skills and jewels.
 		importTab.controls.charImportItemsClearItems.state = true
@@ -49,6 +50,17 @@ return function(bridge)
 		end)
 		if not ok then
 			bridge.fail("ImportError", "PoB could not import this character: " .. tostring(importErr))
+		end
+		-- PoB's importer always resets the act resistance penalty to Endgame (its act estimate is a
+		-- string like "Act 2" but is compared as a number). The API has no act info, so keep the user's setting.
+		if args.keep_build and keptPenalty ~= nil then
+			local configTab = build.configTab
+			configTab.input.resistancePenalty = keptPenalty
+			local control = configTab.varControls and configTab.varControls.resistancePenalty
+			if control and control.SelByValue then
+				control:SelByValue(keptPenalty, "val")
+			end
+			configTab:BuildModList()
 		end
 		if not args.keep_build then
 			build.buildName = type(char.name) == "string" and char.name or ""
