@@ -33,7 +33,10 @@ return function(bridge)
 		end
 		char.passives = passives
 
-		newBuild()
+		-- keep_build: re-import into the loaded build (keeps config, notes, other loadouts), like the GUI.
+		if not args.keep_build then
+			newBuild()
+		end
 		local importTab = build.importTab
 		-- Fresh import: replace items, skills and jewels.
 		importTab.controls.charImportItemsClearItems.state = true
@@ -45,10 +48,11 @@ return function(bridge)
 			importTab:ImportPassiveTreeAndJewels(char)
 		end)
 		if not ok then
-			newBuild()
 			bridge.fail("ImportError", "PoB could not import this character: " .. tostring(importErr))
 		end
-		build.buildName = type(char.name) == "string" and char.name or ""
+		if not args.keep_build then
+			build.buildName = type(char.name) == "string" and char.name or ""
+		end
 		build.buildFlag = true
 		bridge.recalc()
 		return bridge.commands.summary({})

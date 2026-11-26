@@ -33,7 +33,7 @@ return function(bridge)
 	end)
 
 	bridge.register("set_loadout", function(args)
-		bridge.setLoadout(args.name)
+		bridge.setLoadout(args.loadout or args.name)
 		return true
 	end)
 end
