@@ -13,6 +13,7 @@ import json
 import os
 import secrets
 import tempfile
+import threading
 import time
 from dataclasses import asdict, dataclass
 from pathlib import Path
@@ -24,7 +25,9 @@ from .config import AUTHORIZE_URL, REDIRECT_URI, SCOPES, TOKEN_URL, USER_AGENT
 
 
 class AuthError(Exception):
-    pass
+    def __init__(self, message: str, rejected: bool = False):
+        super().__init__(message)
+        self.rejected = rejected  # the server refused the grant (token is really dead)
 
 
 @dataclass
@@ -75,6 +78,7 @@ class Auth:
         self.http = http
         self.client_id = client_id
         self.pending_path = Path(pending_path)
+        self._lock = threading.RLock()
 
     # -- login -----------------------------------------------------------
     def start(self) -> str:
@@ -136,33 +140,47 @@ class Auth:
                 detail = resp.json().get("error_description") or resp.json().get("error") or ""
             except ValueError:
                 pass
-            raise AuthError(f"token request failed (HTTP {resp.status_code}) {detail}".strip())
-        data = resp.json()
-        token = Token(data["access_token"], data["refresh_token"], time.time() + float(data.get("expires_in", 0)))
+            raise AuthError(f"token request failed (HTTP {resp.status_code}) {detail}".strip(),
+                            rejected=resp.status_code in (400, 401))
+        try:
+            data = resp.json()
+            access = data["access_token"]
+        except (ValueError, KeyError):
+            raise AuthError("token endpoint returned no access token") from None
+        refresh = data.get("refresh_token") or form.get("refresh_token") or ""
+        token = Token(access, refresh, time.time() + float(data.get("expires_in", 0)))
         self.store.save(token)
         return token
 
-    def refresh(self) -> str:
-        token = self.store.load()
-        if not token:
-            raise AuthError("not logged in: call login_start")
-        try:
-            return self._token_request({
-                "client_id": self.client_id,
-                "grant_type": "refresh_token",
-                "refresh_token": token.refresh_token,
-            }).access_token
-        except AuthError as e:
-            self.store.clear()
-            raise AuthError(f"session expired, please login again (login_start): {e}") from None
+    def refresh(self, stale_access_token: str | None = None) -> str:
+        """Get a new access token. If another thread already replaced `stale_access_token`, reuse its result."""
+        with self._lock:
+            token = self.store.load()
+            if not token:
+                raise AuthError("not logged in: call login_start")
+            if stale_access_token is not None and token.access_token != stale_access_token \
+                    and token.expires_at - 60 > time.time():
+                return token.access_token
+            try:
+                return self._token_request({
+                    "client_id": self.client_id,
+                    "grant_type": "refresh_token",
+                    "refresh_token": token.refresh_token,
+                }).access_token
+            except AuthError as e:
+                if e.rejected:
+                    self.store.clear()
+                    raise AuthError(f"session expired, please login again (login_start): {e}") from None
+                raise
 
     def access_token(self) -> str:
-        token = self.store.load()
-        if not token:
-            raise AuthError("not logged in: call login_start")
-        if token.expires_at - 60 < time.time():
-            return self.refresh()
-        return token.access_token
+        with self._lock:
+            token = self.store.load()
+            if not token:
+                raise AuthError("not logged in: call login_start")
+            if token.expires_at - 60 < time.time():
+                return self.refresh()
+            return token.access_token
 
     def status(self) -> dict:
         token = self.store.load()

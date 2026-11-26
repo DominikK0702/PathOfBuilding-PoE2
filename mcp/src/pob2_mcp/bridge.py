@@ -34,6 +34,7 @@ class PobBridge:
         self._lock = threading.RLock()
         self._next_id = 0
         self._log = None
+        self.generation = 0  # incremented on every (re)spawn; a new process has an empty build
 
     # -- lifecycle -------------------------------------------------------
     def start(self) -> None:
@@ -45,6 +46,7 @@ class PobBridge:
             if self._log is None:
                 self._log = open(data_dir() / "bridge.log", "a", encoding="utf-8")
             self._lines = queue.Queue()
+            self.generation += 1
             self._proc = subprocess.Popen(
                 ["luajit", str(self.repo_root / "mcp" / "bridge" / "bridge.lua")],
                 cwd=self.repo_root / "src",
@@ -61,7 +63,11 @@ class PobBridge:
             if first is None:
                 self._kill()
                 raise BridgeError("StartupError", "PoB bridge did not start (see bridge.log)")
-            ready = json.loads(first)
+            try:
+                ready = json.loads(first)
+            except ValueError:
+                self._kill()
+                raise BridgeError("StartupError", f"unexpected output from PoB at startup: {first[:200]!r}") from None
             if not ready.get("ready"):
                 self._kill()
                 raise BridgeError("StartupError", str(ready.get("error")))

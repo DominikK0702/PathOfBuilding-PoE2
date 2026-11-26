@@ -40,8 +40,9 @@ class PoeApi:
         self.http = http
 
     def _get(self, path: str) -> dict:
+        token = None
         for attempt in range(2):
-            token = self.auth.access_token() if attempt == 0 else self.auth.refresh()
+            token = self.auth.access_token() if attempt == 0 else self.auth.refresh(stale_access_token=token)
             try:
                 resp = self.http.get(
                     API_BASE + path,

@@ -55,6 +55,10 @@ Umgebungsvariablen: `POB2_MCP_DATA` (Datenordner), `POB2_MCP_CLIENT_ID` (OAuth-C
 
 ## Grenzen
 
+- **Noch nicht live getestet:** der echte Login bei pathofexile.com und der Import eines echten Charakters
+  (die Tests nutzen nachgebaute API-Antworten). Beim ersten echten Login bitte Rückmeldung geben.
+- Rechenwerte stammen aus der PoB-Version dieses Repos. Builds, die mit einer älteren PoB-Version gespeichert
+  wurden, können leicht abweichen (z. B. neue Quest-Belohnungen).
 - Kein Trade (geplant als zweite Ausbaustufe).
 - Import nur auf Anfrage, kein automatischer Abgleich.
 - pobb.in-Links müssen vorher aufgelöst werden (Build-Code kopieren).

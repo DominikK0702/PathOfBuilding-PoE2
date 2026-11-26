@@ -95,3 +95,38 @@ def test_diff_skips_unchanged_curated():
 def test_curated_stats_contains_core():
     for k in ("Life", "CombinedDPS", "FireResist", "TotalEHP", "Spirit"):
         assert k in CURATED_STATS
+
+
+HELMET = "Rarity: Rare\nTest Hat\nRusted Greathelm\n+50 to maximum Life\n"
+
+
+def multi_set_xml(bridge):
+    """Two tree specs ("Leveling", "Mapping") and two item sets with unrelated titles:
+    "Default" (helmet) and "Endgame Gear" (empty, active)."""
+    import re
+    bridge.call("new_build")
+    bridge.call("equip_item", slot="Helmet", item=HELMET)
+    x = bridge.call("save_xml")
+    spec = re.search(r"<Spec .*?</Spec>", x, re.S).group(0)
+    leveling = spec.replace("<Spec ", '<Spec title="Leveling" ', 1)
+    mapping = spec.replace("<Spec ", '<Spec title="Mapping" ', 1)
+    x = x.replace(spec, leveling + "\n" + mapping)
+    x = re.sub(r'<Items activeItemSet="1"', '<Items activeItemSet="2"', x)
+    x = x.replace("</Items>", '<ItemSet id="2" title="Endgame Gear" useSecondWeaponSet="nil"/>\n</Items>')
+    return x
+
+
+def test_loadout_read_restores_all_active_sets(fresh):
+    fresh.call("load_xml", xml=multi_set_xml(fresh))
+    assert fresh.call("items") == []  # "Endgame Gear" is active and empty
+    before = fresh.call("save_xml")
+    fresh.call("items", loadout=fresh.call("list_loadouts")[1]["name"])
+    assert fresh.call("items") == []
+    assert fresh.call("save_xml") == before
+
+
+def test_loadout_by_index(fresh):
+    fresh.call("load_xml", xml=multi_set_xml(fresh))
+    names = [l["name"] for l in fresh.call("list_loadouts")]
+    assert len(names) == 2
+    assert fresh.call("stats", keys=["Life"], loadout=2) == fresh.call("stats", keys=["Life"], loadout=names[1])

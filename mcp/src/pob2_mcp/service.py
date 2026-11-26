@@ -27,23 +27,31 @@ class PobService:
         self.auth = auth
         self.api = api
         self._lock = threading.RLock()
-        self._active: tuple[str, int] | None = None  # (build name, mtime) loaded in the bridge
+        # (build name, file mtime, bridge generation) currently loaded in the bridge
+        self._active: tuple[str, int, int] | None = None
 
     # -- bridge state ------------------------------------------------------
     def _ensure(self, name: str) -> None:
         if not self.store.exists(name):
             raise KeyError(f"no build named {name!r} (see list_builds)")
-        key = (name, self.store.mtime(name))
+        self.bridge.start()  # respawns a dead process (new generation, empty build)
+        key = (name, self.store.mtime(name), self.bridge.generation)
         if self._active != key:
             self._active = None
             self.bridge.call("load_xml", xml=self.store.read(name), name=name)
-            self._active = key
+            self._active = (name, self.store.mtime(name), self.bridge.generation)
 
     def _call(self, cmd: str, **args: Any) -> Any:
+        generation = self.bridge.generation
         try:
-            return self.bridge.call(cmd, **args)
+            result = self.bridge.call(cmd, **args)
+            if self._active is not None and self.bridge.generation != generation:
+                # PoB was restarted under us: the command ran against an empty build.
+                self._active = None
+                raise BridgeError("BridgeDied", "PoB restarted during the request; please retry")
+            return result
         except BridgeError as e:
-            if e.type in ("Timeout", "BridgeDied", "StartupError"):
+            if e.type in ("Timeout", "BridgeDied", "StartupError", "LuaError"):
                 self._active = None
             raise
 
@@ -62,13 +70,13 @@ class PobService:
                 self._active = None  # the bridge may hold a half-applied change
                 raise
             self.store.write(name, xml)
-            self._active = (name, self.store.mtime(name))
+            self._active = (name, self.store.mtime(name), self.bridge.generation)
             return result
 
     def _save_loaded_as(self, name: str) -> None:
         xml = self._call("save_xml")
         self.store.write(name, xml)
-        self._active = (name, self.store.mtime(name))
+        self._active = (name, self.store.mtime(name), self.bridge.generation)
 
     # -- account -----------------------------------------------------------
     def login_start(self) -> dict:

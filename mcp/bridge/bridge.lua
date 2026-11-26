@@ -52,35 +52,84 @@ function bridge.listLoadouts()
 	return out
 end
 
-function bridge.activeLoadoutName()
-	return build.treeTab:GetSpecList()[build.treeTab.activeSpec]
+-- Resolves a loadout given by name or 1-based index to {index, name}.
+local function resolveLoadout(ref)
+	local names = build.treeTab:GetSpecList()
+	local index = tonumber(ref)
+	if index then
+		if index < 1 or index > #names or index % 1 ~= 0 then
+			bridge.fail("LoadoutError", ("loadout index %s out of range (1-%d)"):format(tostring(ref), #names))
+		end
+		return index, names[index]
+	end
+	if type(ref) ~= "string" then
+		bridge.fail("ArgError", "loadout must be a name or a 1-based index")
+	end
+	for i, name in ipairs(names) do
+		if name == ref then
+			return i, name
+		end
+	end
+	bridge.fail("LoadoutError", "unknown loadout: " .. ref .. " (see list_loadouts)")
 end
 
-function bridge.setLoadout(name)
-	if type(name) ~= "string" then
-		bridge.fail("ArgError", "loadout name must be a string")
-	end
-	if name == bridge.activeLoadoutName() then
+function bridge.setLoadout(ref)
+	local index, name = resolveLoadout(ref)
+	if index == build.treeTab.activeSpec then
 		return
 	end
 	local loadout = build:GetLoadoutByName(name)
-	if not loadout or not loadout.specId then
-		bridge.fail("LoadoutError", "unknown loadout: " .. name)
+	if not loadout then
+		bridge.fail("LoadoutError", "unknown loadout: " .. tostring(name))
 	end
+	loadout.specId = index -- duplicate titles: use the exact spec asked for
 	build:SetActiveLoadout(loadout)
 	build.buildFlag = true
 	bridge.recalc()
 end
 
--- Runs fn with the given loadout active, restoring the previous one afterwards.
-function bridge.withLoadout(name, fn)
-	if not name then
+-- Exact ids of all active sets, so they can be restored regardless of titles.
+local function activeSets()
+	return {
+		spec = build.treeTab.activeSpec,
+		item = build.itemsTab.activeItemSetId,
+		skill = build.skillsTab.activeSkillSetId,
+		config = build.configTab.activeConfigSetId,
+	}
+end
+
+local function restoreSets(sets)
+	if build.treeTab.activeSpec ~= sets.spec then
+		build.treeTab:SetActiveSpec(sets.spec, true)
+	end
+	if build.itemsTab.activeItemSetId ~= sets.item then
+		build.itemsTab:SetActiveItemSet(sets.item, true)
+	end
+	if build.skillsTab.activeSkillSetId ~= sets.skill then
+		build.skillsTab:SetActiveSkillSet(sets.skill, true)
+	end
+	if build.configTab.activeConfigSetId ~= sets.config then
+		build.configTab:SetActiveConfigSet(sets.config, false, true)
+	end
+	build:SyncLoadouts()
+	build.buildFlag = true
+	bridge.recalc()
+end
+
+-- Runs fn with the given loadout active, then restores exactly the previously active sets.
+function bridge.withLoadout(ref, fn)
+	if ref == nil or ref == bridge.null then
 		return fn()
 	end
-	local previous = bridge.activeLoadoutName()
-	bridge.setLoadout(name)
-	local ok, res = pcall(fn)
-	pcall(bridge.setLoadout, previous)
+	local previous = activeSets()
+	local ok, res = pcall(function()
+		bridge.setLoadout(ref)
+		return fn()
+	end)
+	local restored, restoreErr = pcall(restoreSets, previous)
+	if not restored then
+		error("could not restore the active loadout: " .. tostring(restoreErr), 0)
+	end
 	if not ok then
 		error(res, 0)
 	end

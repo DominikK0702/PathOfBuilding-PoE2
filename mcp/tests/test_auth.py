@@ -143,3 +143,82 @@ def test_refresh_failure_clears_token(tmp_path):
     with pytest.raises(AuthError, match="login"):
         auth.access_token()
     assert store.load() is None
+
+
+class RotatingTokenServer:
+    """Refresh tokens are single-use, like a rotating OAuth server."""
+
+    def __init__(self, valid_refresh):
+        self.valid = {valid_refresh}
+        self.calls = 0
+        import threading
+        self.lock = threading.Lock()
+
+    def __call__(self, request):
+        import time as _t
+        form = {k: v[0] for k, v in parse_qs(request.content.decode()).items()}
+        _t.sleep(0.05)  # widen the race window
+        with self.lock:
+            self.calls += 1
+            if form.get("refresh_token") not in self.valid:
+                return httpx.Response(400, json={"error": "invalid_grant"})
+            self.valid.discard(form["refresh_token"])
+            new = f"r{self.calls}"
+            self.valid.add(new)
+            return httpx.Response(200, json={"access_token": f"a{self.calls}", "refresh_token": new, "expires_in": 3600})
+
+
+def test_concurrent_refresh_uses_refresh_token_once(tmp_path):
+    import threading
+    store = TokenStore(tmp_path / "token.json")
+    store.save(Token("old", "r0", time.time() - 10))
+    server = RotatingTokenServer("r0")
+    auth = Auth(store, httpx.Client(transport=httpx.MockTransport(server)), "pob", pending_path=tmp_path / "p.json")
+    results, errors = [], []
+
+    def worker():
+        try:
+            results.append(auth.access_token())
+        except Exception as e:  # noqa: BLE001
+            errors.append(e)
+
+    threads = [threading.Thread(target=worker) for _ in range(4)]
+    for t in threads:
+        t.start()
+    for t in threads:
+        t.join()
+    assert errors == []
+    assert server.calls == 1
+    assert set(results) == {"a1"}
+    assert store.load() is not None
+
+
+def test_network_error_on_refresh_keeps_token(tmp_path):
+    def boom(request):
+        raise httpx.ConnectError("offline")
+    store = TokenStore(tmp_path / "token.json")
+    store.save(Token("old", "keep-me", time.time() - 10))
+    auth = Auth(store, httpx.Client(transport=httpx.MockTransport(boom)), "pob", pending_path=tmp_path / "p.json")
+    with pytest.raises(AuthError, match="network"):
+        auth.access_token()
+    assert store.load().refresh_token == "keep-me"
+
+
+def test_server_error_on_refresh_keeps_token(tmp_path):
+    store = TokenStore(tmp_path / "token.json")
+    store.save(Token("old", "keep-me", time.time() - 10))
+    auth = Auth(store, httpx.Client(transport=httpx.MockTransport(lambda r: httpx.Response(503))), "pob",
+                pending_path=tmp_path / "p.json")
+    with pytest.raises(AuthError):
+        auth.access_token()
+    assert store.load().refresh_token == "keep-me"
+
+
+def test_refresh_without_new_refresh_token_keeps_old(tmp_path):
+    store = TokenStore(tmp_path / "token.json")
+    store.save(Token("old", "stay", time.time() - 10))
+    auth = Auth(store, httpx.Client(transport=httpx.MockTransport(
+        lambda r: httpx.Response(200, json={"access_token": "fresh", "expires_in": 60}))), "pob",
+        pending_path=tmp_path / "p.json")
+    assert auth.access_token() == "fresh"
+    assert store.load().refresh_token == "stay"
