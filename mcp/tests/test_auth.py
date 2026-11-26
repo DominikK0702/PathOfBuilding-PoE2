@@ -56,7 +56,7 @@ def test_start_url_params(make_auth):
     assert q["response_type"] == "code"
     assert q["code_challenge_method"] == "S256"
     assert q["redirect_uri"] == "http://localhost:49082"
-    assert q["scope"] == "account:profile account:leagues account:characters"
+    assert q["scope"] == "account:profile account:leagues account:characters account:trade"
     assert len(q["state"]) == 16
 
 

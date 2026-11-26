@@ -15,7 +15,7 @@ API_BASE = "https://api.pathofexile.com"
 AUTHORIZE_URL = "https://www.pathofexile.com/oauth/authorize"
 TOKEN_URL = "https://www.pathofexile.com/oauth/token"
 REDIRECT_URI = "http://localhost:49082"
-SCOPES = ["account:profile", "account:leagues", "account:characters"]
+SCOPES = ["account:profile", "account:leagues", "account:characters", "account:trade"]  # same as PoB
 
 
 def data_dir() -> Path:

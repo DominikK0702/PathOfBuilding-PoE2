@@ -196,4 +196,4 @@ class Auth:
 
 def _quote(s, safe="", encoding=None, errors=None):
     from urllib.parse import quote
-    return quote(s, safe=safe + ":", encoding=encoding, errors=errors)
+    return quote(s, safe=safe + ":/", encoding=encoding, errors=errors)  # redirect_uri unencoded, like PoB
