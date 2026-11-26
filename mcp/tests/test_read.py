@@ -130,3 +130,11 @@ def test_loadout_by_index(fresh):
     names = [l["name"] for l in fresh.call("list_loadouts")]
     assert len(names) == 2
     assert fresh.call("stats", keys=["Life"], loadout=2) == fresh.call("stats", keys=["Life"], loadout=names[1])
+
+
+def test_minion_stats_exposed(fresh):
+    fresh.call("set_gems", group=1, change={"op": "add", "gem": "Skeletal Sniper", "value": 5}, main=True)
+    stats = fresh.call("stats")
+    assert stats.get("Minion.TotalDPS", 0) > 0
+    assert stats.get("Minion.Life", 0) > 0
+    assert fresh.call("stats", keys=["Minion.TotalDPS"])["Minion.TotalDPS"] == stats["Minion.TotalDPS"]

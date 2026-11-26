@@ -6,7 +6,16 @@ local function finite(v)
 end
 M.finite = finite
 
--- Top-level finite numbers of a table (e.g. calcsTab.mainOutput).
+-- Finite numbers of a table (e.g. calcsTab.mainOutput). Minion output (mainOutput.Minion) is
+-- included with a "Minion." prefix, e.g. "Minion.TotalDPS".
+local function lookup(tbl, k)
+	local sub = k:match("^Minion%.(.+)$")
+	if sub then
+		return type(tbl.Minion) == "table" and tbl.Minion[sub] or nil
+	end
+	return tbl[k]
+end
+
 function M.numbers(tbl, keys)
 	local out = setmetatable({}, { __jsontype = "object" })
 	if not tbl then
@@ -14,7 +23,7 @@ function M.numbers(tbl, keys)
 	end
 	if keys then
 		for _, k in ipairs(keys) do
-			local v = tbl[k]
+			local v = type(k) == "string" and lookup(tbl, k) or nil
 			if type(v) == "number" and finite(v) then
 				out[k] = v
 			end
@@ -23,6 +32,13 @@ function M.numbers(tbl, keys)
 		for k, v in pairs(tbl) do
 			if type(k) == "string" and type(v) == "number" and finite(v) then
 				out[k] = v
+			end
+		end
+		if type(tbl.Minion) == "table" then
+			for k, v in pairs(tbl.Minion) do
+				if type(k) == "string" and type(v) == "number" and finite(v) then
+					out["Minion." .. k] = v
+				end
 			end
 		end
 	end

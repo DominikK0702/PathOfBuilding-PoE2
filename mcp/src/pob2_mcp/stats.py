@@ -13,6 +13,7 @@ CURATED_STATS: list[str] = [
     "TotalEHP", "PhysicalMaximumHitTaken", "FireMaximumHitTaken", "ColdMaximumHitTaken",
     "LightningMaximumHitTaken", "ChaosMaximumHitTaken",
     "NetLifeRegen", "EffectiveMovementSpeedMod", "Str", "Dex", "Int",
+    "Minion.TotalDPS", "Minion.CombinedDPS", "Minion.Life", "Minion.EnergyShield", "Minion.Speed",
 ]
 _CURATED = set(CURATED_STATS)
 
