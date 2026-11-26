@@ -44,9 +44,22 @@ return function(bridge)
 		return json.numbers(build.calcsTab.mainOutput, keys)
 	end)
 
+	local function activeSkillNames(group)
+		local names = {}
+		for _, skill in ipairs(group.displaySkillList or {}) do
+			names[#names + 1] = skill.activeEffect and skill.activeEffect.grantedEffect.name or "?"
+		end
+		return names
+	end
+	bridge.activeSkillNames = activeSkillNames
+
 	local function mainSkillLabel()
 		local group = build.skillsTab.socketGroupList[build.mainSocketGroup]
-		return group and stripColors(group.displayLabel or group.label) or bridge.null
+		if not group then
+			return bridge.null
+		end
+		local names = activeSkillNames(group)
+		return names[group.mainActiveSkill or 1] or stripColors(group.displayLabel or group.label) or bridge.null
 	end
 
 	reader("summary", function()
@@ -106,6 +119,8 @@ return function(bridge)
 				enabled = group.enabled ~= false,
 				slot = group.slot,
 				gems = gems,
+				activeSkills = activeSkillNames(group),
+				mainActiveSkill = group.mainActiveSkill or 1,
 			}
 		end
 		return { groups = groups, mainIndex = build.mainSocketGroup }

@@ -102,7 +102,7 @@ return function(bridge)
 		local group = groupIndex and list[groupIndex]
 		if not group then
 			if op == "add" and groupIndex == #list + 1 then
-				group = { label = "", enabled = true, gemList = {}, mainActiveSkill = 1, mainActiveSkillCalcs = 1 }
+				group = { label = "", enabled = true, set1 = true, set2 = true, gemList = {}, mainActiveSkill = 1, mainActiveSkillCalcs = 1 }
 				list[groupIndex] = group
 			else
 				bridge.fail("GemError", ("no skill group %s (there are %d; use %d with op 'add' for a new group)"):format(tostring(groupIndex), #list, #list + 1))

@@ -86,9 +86,20 @@ return function(bridge)
 		if not group or not build.skillsTab.socketGroupList[group] then
 			bridge.fail("GemError", ("no skill group %s (there are %d)"):format(tostring(args.group), #build.skillsTab.socketGroupList))
 		end
+		local socketGroup = build.skillsTab.socketGroupList[group]
+		local active = args.active_skill
+		if active ~= nil and active ~= bridge.null then
+			active = tonumber(active)
+			local count = #(socketGroup.displaySkillList or {})
+			if not active or active < 1 or active > count then
+				bridge.fail("GemError", ("group %d has %d active skills; active_skill %s is out of range"):format(group, count, tostring(args.active_skill)))
+			end
+			socketGroup.mainActiveSkill = active
+			socketGroup.mainActiveSkillCalcs = active
+		end
 		build.mainSocketGroup = group
 		build.buildFlag = true
-		return { group = group }
+		return { group = group, activeSkill = socketGroup.mainActiveSkill or 1 }
 	end)
 
 	modifier("set_config", function(args)

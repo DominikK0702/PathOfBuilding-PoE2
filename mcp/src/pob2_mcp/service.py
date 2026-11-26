@@ -231,8 +231,10 @@ class PobService:
                  loadout: str | None = None) -> dict:
         return self._modify(name, "set_gems", group=group, change=change, main=main, keys=CURATED_STATS, loadout=loadout)
 
-    def set_main_skill(self, name: str, group: int, loadout: str | None = None) -> dict:
-        return self._modify(name, "set_main_skill", group=group, keys=CURATED_STATS, loadout=loadout)
+    def set_main_skill(self, name: str, group: int, active_skill: int | None = None,
+                       loadout: str | None = None) -> dict:
+        return self._modify(name, "set_main_skill", group=group, active_skill=active_skill,
+                            keys=CURATED_STATS, loadout=loadout)
 
     def set_config(self, name: str, changes: dict, loadout: str | None = None) -> dict:
         return self._modify(name, "set_config", changes=changes, keys=CURATED_STATS, loadout=loadout)

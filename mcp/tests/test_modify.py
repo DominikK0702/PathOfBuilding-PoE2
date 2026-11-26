@@ -100,3 +100,26 @@ def test_set_level(fresh):
     assert fresh.call("summary")["level"] == 50
     with pytest.raises(BridgeError):
         fresh.call("set_level", level=101)
+
+
+def two_active_skills(bridge):
+    bridge.call("set_gems", group=1, change={"op": "add", "gem": "Fireball"})
+    bridge.call("set_gems", group=1, change={"op": "add", "gem": "Frostbolt"})
+
+
+def test_skills_list_active_skills_per_group(fresh):
+    two_active_skills(fresh)
+    group = fresh.call("skills")["groups"][0]
+    assert len(group["activeSkills"]) == 2
+    assert group["mainActiveSkill"] == 1
+
+
+def test_set_main_skill_active_skill(fresh):
+    two_active_skills(fresh)
+    fresh.call("set_main_skill", group=1, active_skill=2)
+    group = fresh.call("skills")["groups"][0]
+    assert group["mainActiveSkill"] == 2
+    assert fresh.call("summary")["mainSkill"] == group["activeSkills"][1]
+    with pytest.raises(BridgeError) as e:
+        fresh.call("set_main_skill", group=1, active_skill=5)
+    assert e.value.type == "GemError"

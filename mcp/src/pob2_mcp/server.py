@@ -228,9 +228,10 @@ def create_server(service: PobService) -> MCPServer:
         return s.set_gems(name, group, change, main, loadout)
 
     @t
-    def set_main_skill(name: str, group: int, loadout: str | None = None) -> dict:
-        """Choose the main skill group and save."""
-        return s.set_main_skill(name, group, loadout)
+    def set_main_skill(name: str, group: int, active_skill: int | None = None, loadout: str | None = None) -> dict:
+        """Choose the main skill group (and optionally which of its active skills, 1-based, see get_skills
+        activeSkills) and save. DPS stats are calculated for this skill."""
+        return s.set_main_skill(name, group, active_skill, loadout)
 
     @t
     def set_config(name: str, changes: dict[str, Any], loadout: str | None = None) -> dict:
