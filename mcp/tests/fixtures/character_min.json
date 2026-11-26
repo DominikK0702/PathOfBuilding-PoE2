@@ -1,0 +1,46 @@
+{
+  "id": "fixture-char-1",
+  "name": "Fixture Witch",
+  "realm": "poe2",
+  "class": "Witch",
+  "league": "Standard",
+  "level": 30,
+  "experience": 1000000,
+  "equipment": [
+    {
+      "id": "fixture-helm-1",
+      "verified": false,
+      "w": 2, "h": 2,
+      "icon": "",
+      "league": "Standard",
+      "name": "Doom Crown",
+      "typeLine": "Rusted Greathelm",
+      "baseType": "Rusted Greathelm",
+      "rarity": "Rare",
+      "identified": true,
+      "ilvl": 20,
+      "frameType": 2,
+      "inventoryId": "Helm",
+      "properties": [],
+      "explicitMods": ["+50 to maximum Life", "+20% to Fire Resistance"]
+    }
+  ],
+  "skills": [
+    {
+      "id": "fixture-skill-1",
+      "typeLine": "Fireball",
+      "baseType": "Fireball",
+      "frameType": 4,
+      "properties": [{"name": "Level", "values": [["15", 0]], "displayMode": 0, "type": 5}],
+      "socketedItems": []
+    }
+  ],
+  "jewels": [],
+  "passives": {
+    "hashes": [4739, 22419, 18407],
+    "specialisations": {},
+    "skill_overrides": {},
+    "jewel_data": {},
+    "quest_stats": {}
+  }
+}
