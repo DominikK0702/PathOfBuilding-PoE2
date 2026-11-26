@@ -8,7 +8,7 @@ M.finite = finite
 
 -- Top-level finite numbers of a table (e.g. calcsTab.mainOutput).
 function M.numbers(tbl, keys)
-	local out = {}
+	local out = setmetatable({}, { __jsontype = "object" })
 	if not tbl then
 		return out
 	end

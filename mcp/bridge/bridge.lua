@@ -21,7 +21,12 @@ if startupError then
 	os.exit(1)
 end
 
-local bridge = { commands = {}, json = loadLocal("json_out"), dir = bridgeDir, load = loadLocal }
+local bridge = { commands = {}, json = loadLocal("json_out"), dir = bridgeDir, load = loadLocal, null = dkjson.null }
+
+-- Marks a table so it encodes as a JSON object even when empty.
+function bridge.object(t)
+	return setmetatable(t or {}, { __jsontype = "object" })
+end
 
 function bridge.register(name, fn)
 	bridge.commands[name] = fn
